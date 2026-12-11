@@ -1,0 +1,32 @@
+name: Regenerate Lockfiles
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  regen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Regenerate root and loader lockfiles
+        run: |
+          rm -f package-lock.json load-firestore-data/package-lock.json
+          npm install --package-lock-only
+          (cd load-firestore-data && npm install --package-lock-only)
+      - name: Verify clean npm ci, lint, typecheck, and build
+        run: |
+          npm ci
+          npm run lint
+          ./node_modules/.bin/tsc --noEmit
+          npm run build
+          (cd load-firestore-data && npm ci && npm run build)
+      - name: Upload lockfiles
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-lockfiles
+          path: |
+            package-lock.json
+            load-firestore-data/package-lock.json
